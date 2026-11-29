@@ -68,6 +68,9 @@ def run_rom(extraction, classes):
     for mode, name in (('security', 'SecurityCoreAdd.apk'), ('management', 'SecurityCenter.apk'), ('settings', 'Settings.apk'),
                        ('notification-helper', 'miui-framework.jar')):
         check(mode, mode, lambda name=name: (file(name),))
+    check('permissions-settings', 'permissions-settings', lambda: (file('Settings.apk'),))
+    check('routing-system', 'routing-system', lambda: (file('services.jar'), file('miui-services.jar')))
+    check('permissions-framework', 'permissions-framework', lambda: (file('framework.jar'), file('services.jar')))
     def native_inputs():
         for name in ('libhyper_os_bundle_public.so', 'libhyper_os_bundle_private.dylib.so'):
             file(name)
@@ -100,7 +103,7 @@ def main():
     (classes / 'assets').mkdir(parents=True, exist_ok=True)
     sources = ROOT / 'src/main/java/io/github/isxlan0/miappxspace'
     names = ('DexModel.java', 'ResourceTable.java', 'JavaPrepare.java', 'NativePrepare.java', 'NativePatterns.java')
-    inputs = [sources / name for name in names] + [ROOT / 'ci/OtaCompatibility.java']
+    inputs = [sources / name for name in names] + [ROOT / 'ci/OtaCompatibility.java', ROOT / 'ci/OtaHookContracts.java']
     subprocess.run(['javac', '--release', '8', '-Xlint:-options', '-encoding', 'UTF-8', '-d', str(classes), *map(str, inputs)], check=True)
     for name in ('java-patterns.properties', 'management-patterns.properties'):
         source = ROOT / 'src/main/assets' / name

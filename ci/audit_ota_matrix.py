@@ -28,7 +28,10 @@ TARGETS = {
     'libhyper_os_bundle_private.dylib.so', 'SecurityCoreAdd.apk',
     'SecurityCenter.apk', 'MiuiHome.apk', 'Settings.apk',
 }
-ALIASES = {'MIUISecurityCenter.apk': 'SecurityCenter.apk'}
+ALIASES = {
+    'MIUISecurityCenter.apk': 'SecurityCenter.apk',
+    'MIUISecurityCenterPad.apk': 'SecurityCenter.apk',
+}
 
 
 def write_json(path, value):

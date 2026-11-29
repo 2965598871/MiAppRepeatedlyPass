@@ -188,8 +188,6 @@ python ci/audit_ota_matrix.py --list 'OS卡刷机包列表.md' --output 'build/o
 python ci/check_ota_matrix.py --fixtures 'build/ota-audit'
 ```
 
-每份 ROM 的 `extraction.json` 保存来源、payload manifest 和文件 SHA-256；`compatibility.json` 及逐项日志记录当前源码的识别结果。检查器不会根据待测包生成新规则。设置通知接口额外检查方法签名，其存在性不代表完整行为已验证。完整提取和全部检查通过后，仍需在对应机型验证创建、启动、管理及删除分身。
-
 具备 Android ARM64 测试设备、ADB 和 NDK 时，可运行 `python ci/check_ota_native_device.py --serial <设备序列号> --fixtures 'build/ota-audit'`。该工具在设备独立临时目录运行生产用 C++ 系统库校验器和桌面扫描回归，分别报告安装阶段与桌面阶段的拒绝原因；不安装 APK、不修改现有模块、不重启设备，结束后删除本次临时目录。测试只映射 ROM 文件并修改测试进程自身的内存，不调用映射的 ROM 函数；结果不能视为该 ROM 已经完成实机刷入验证。
 
 完成上述两项检查且本地具备 `build/rom-audit/{4.0.0.44,4.0.4.0,4.0.6.0}` 旧样本时，可运行 `python ci/check_ota_adaptation.py --serial <设备序列号> --fixtures 'build/ota-audit'`。它验证辅助方法迁移的反例、错误调用目标、三版旧样本，并执行四种合成 Rust ABI 函数的真实跳板，检查 40 字节返回值、用户映射、跨页入口和不安全指令拒绝。该测试不会执行 OTA 原件中的函数。

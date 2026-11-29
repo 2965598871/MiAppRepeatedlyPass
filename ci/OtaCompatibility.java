@@ -46,6 +46,9 @@ public final class OtaCompatibility {
             byte[] layout=NativePrepare.scan(new File(args[2]),new File(args[3]),report);
             Files.write(Paths.get(args[1]+".layout"),layout);
             System.out.println("PASS: native signatures, control flow, ELF ABI and APK offsets");
+        }else if(mode.equals("permissions-settings")||mode.equals("routing-system")||mode.equals("permissions-framework")) {
+            List<File> files=new ArrayList<>();for(int i=2;i<args.length;i++)files.add(new File(args[i]));
+            OtaHookContracts.scan(mode,files,report);
         }else if(mode.equals("settings")) {
             namedMethods(new File(args[2]),new String[]{
                 "Lcom/android/settings/notification/BaseNotificationSettings;->onCreate(Landroid/os/Bundle;)"

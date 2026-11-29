@@ -22,7 +22,7 @@ def main():
     classes=args.output/'classes';(classes/'assets').mkdir(parents=True,exist_ok=True)
     source=ROOT/'src/main/java/io/github/isxlan0/miappxspace'
     sources=[source/name for name in ('DexModel.java','ResourceTable.java','JavaPrepare.java','NativePrepare.java','NativePatterns.java')]
-    tests=('DexCanonicalTest','Os4RulesTest','OtaAdaptationTest','OtaJavaRegressionTest','OtaCompatibility','FrameworkDiagnosticsTest')
+    tests=('DexCanonicalTest','Os4RulesTest','OtaAdaptationTest','OtaJavaRegressionTest','OtaCompatibility','OtaHookContracts','FrameworkDiagnosticsTest')
     sources += [ROOT/'ci'/(name+'.java') for name in tests]
     results=[]
     def run(name,command):
