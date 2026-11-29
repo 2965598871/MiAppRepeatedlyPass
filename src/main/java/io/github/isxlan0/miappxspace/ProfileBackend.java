@@ -49,6 +49,13 @@ final class ProfileBackend {
             return process.equals("com.miui.securitycore")||process.equals("com.miui.securitycore.remote")||process.startsWith("com.miui.securitycore:");
         }catch(IOException e){return false;}
     }
+    static boolean settings(int uid,int pid){
+        if(uid!=1000)return false;
+        try(FileInputStream in=new FileInputStream("/proc/"+pid+"/cmdline")){
+            byte[] bytes=new byte[256];int n=in.read(bytes),end=0;while(end<n&&bytes[end]!=0)end++;
+            return "com.android.settings".equals(new String(bytes,0,end,"UTF-8"));
+        }catch(IOException e){return false;}
+    }
     static void install(ClassLoader loader)throws Exception{
         Class<?> stub=HookReflect.findClass("android.os.IUserManager$Stub",loader);
         if(Hooks.hookAllMethods(stub,"onTransact",new HookCallback(){
@@ -70,14 +77,22 @@ final class ProfileBackend {
                     data.enforceInterface(ProfileRpc.TOKEN);
                     String op=data.readString(),pkg=data.readString();int id=data.readInt();data.enforceNoDataAvail();
                     boolean readonly="spaces".equals(op);
-                    if(!readonly&&!trusted(Binder.getCallingUid(),Binder.getCallingPid()))throw new SecurityException("Only owner SecurityCore may manage XSpace");
+                    boolean notificationPolicy=NotificationPolicyAccess.operation(op);
+                    if(notificationPolicy){
+                        if(!settings(Binder.getCallingUid(),Binder.getCallingPid()))throw new SecurityException("Only owner Settings may manage clone notification policy");
+                    }else if(!readonly&&!trusted(Binder.getCallingUid(),Binder.getCallingPid()))throw new SecurityException("Only owner SecurityCore may manage XSpace");
                     if(!readonly)RuntimeHealth.requireReady();
                     ums=hook.thisObject;
                     identity=Binder.clearCallingIdentity();cleared=true;
                     if(pm==null)pm=service("package","android.content.pm.IPackageManager");
                     if(am==null)am=service("activity","android.app.IActivityManager");
                     synchronized(ProfileBackend.class){
-                        if(readonly){
+                        if(notificationPolicy){
+                            if(pkg==null||!Registry.PACKAGE.matcher(pkg).matches())throw new IllegalArgumentException("Invalid package");
+                            verify(id,CloneRegistry.read());
+                            if(!installed(pkg,id))throw new IllegalArgumentException("Missing clone application");
+                            NotificationPolicyAccess.execute(op,pkg,id,result);
+                        }else if(readonly){
                             result.putIntArray("ids",spaces(CloneRegistry.read()));
                             result.putString("version",BuildConfig.VERSION_NAME);
                         }

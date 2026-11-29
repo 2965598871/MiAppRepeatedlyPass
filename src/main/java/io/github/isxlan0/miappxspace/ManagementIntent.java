@@ -10,6 +10,21 @@ final class ManagementIntent {
     static final String USER="miui.intent.extra.USER_ID", ARGS=":settings:show_fragment_args";
     static final String DETAILS="android.settings.APPLICATION_DETAILS_SETTINGS";
     static final String NOTIFICATIONS="android.settings.APP_NOTIFICATION_SETTINGS";
+    static final String USER_HANDLE="android.intent.extra.user_handle";
+
+    static boolean special(Intent intent){
+        if(intent==null)return false;
+        String action=intent.getAction();
+        return "android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION".equals(action)
+            ||"android.settings.action.MANAGE_OVERLAY_PERMISSION".equals(action)
+            ||"android.settings.action.MANAGE_WRITE_SETTINGS".equals(action)
+            ||"android.settings.MANAGE_UNKNOWN_APP_SOURCES".equals(action)
+            ||"android.settings.USAGE_ACCESS_SETTINGS".equals(action)
+            ||"android.settings.REQUEST_SCHEDULE_EXACT_ALARM".equals(action)
+            ||"android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT".equals(action)
+            ||"android.settings.NOTIFICATION_POLICY_ACCESS_DETAIL_SETTINGS".equals(action)
+            ||"android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS".equals(action);
+    }
 
     static boolean caller(String pkg){
         return "com.miui.home".equals(pkg)||"com.miui.securitycenter".equals(pkg)
@@ -22,7 +37,7 @@ final class ManagementIntent {
         String host=component!=null?component.getPackageName():intent.getPackage();
         if(host!=null&&!host.equals("com.android.settings")&&!host.equals("com.miui.securitycenter"))return false;
         String action=intent.getAction();
-        if(DETAILS.equals(action)||NOTIFICATIONS.equals(action)
+        if(special(intent)||DETAILS.equals(action)||NOTIFICATIONS.equals(action)
             ||"android.settings.CHANNEL_NOTIFICATION_SETTINGS".equals(action)
             ||"miui.intent.action.APP_MANAGER_APPLICATION_DETAIL".equals(action)
             ||"miui.intent.action.APP_PERM_EDITOR".equals(action)
@@ -37,7 +52,7 @@ final class ManagementIntent {
     }
 
     static String packageName(Intent intent){
-        if(DETAILS.equals(intent.getAction())&&intent.getData()!=null&&"package".equals(intent.getData().getScheme()))
+        if(intent.getData()!=null&&"package".equals(intent.getData().getScheme()))
             return intent.getData().getSchemeSpecificPart();
         for(String key:new String[]{"package_name","extra_pkgname","android.provider.extra.APP_PACKAGE","packageName"}){
             String pkg=intent.getStringExtra(key);if(pkg!=null&&!pkg.isEmpty())return pkg;
@@ -54,7 +69,9 @@ final class ManagementIntent {
         if(launchUser!=0)return launchUser;
         if(intent.hasExtra(USER))return intent.getIntExtra(USER,-1);
         if(intent.hasExtra("userId"))return intent.getIntExtra("userId",-1);
-        Object handle=intent.getParcelableExtra("android.intent.extra.USER");
+        Object handle=intent.getParcelableExtra(USER_HANDLE);
+        if(handle instanceof UserHandle)return ((UserHandle)handle).hashCode();
+        handle=intent.getParcelableExtra("android.intent.extra.USER");
         if(handle instanceof UserHandle)return ((UserHandle)handle).hashCode();
         Bundle args=intent.getBundleExtra(ARGS);
         if(args!=null&&args.containsKey("userId"))return args.getInt("userId",-1);
@@ -71,8 +88,10 @@ final class ManagementIntent {
         if(userOfUid(uid)!=user)throw new IllegalArgumentException("Application UID does not belong to requested user");
         Intent result=new Intent(original);
         result.putExtra(USER,user).putExtra("userId",user).putExtra("uId",uid)
+            .putExtra("UserId",user).putExtra("uid",uid)
             .putExtra("app_uid",uid).putExtra("android.provider.extra.APP_UID",uid)
-            .putExtra("android.intent.extra.UID",uid).putExtra("android.intent.extra.USER",UserHandle.getUserHandleForUid(uid));
+            .putExtra("android.intent.extra.UID",uid).putExtra("android.intent.extra.USER",UserHandle.getUserHandleForUid(uid))
+            .putExtra(USER_HANDLE,UserHandle.getUserHandleForUid(uid));
         // A boolean XSpace flag cannot distinguish 999, 998 and 997. Use explicit identity.
         result.removeExtra("is_xspace_app");
         result.removeExtra("android.intent.extra.xspace_cached_uid");

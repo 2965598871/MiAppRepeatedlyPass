@@ -75,7 +75,9 @@ public final class ProfileHook extends io.github.libxposed.api.XposedModule {
                 if("com.miui.securitycore".equals(p.packageName))SecurityUi.install(p.classLoader);
                 if("com.miui.securitycenter".equals(p.packageName))try{ManagementHooks.install(p.appInfo,p.classLoader);}
                 catch(Exception error){logRefusal("App management adaptation refused",error);throw error;}
-                if("com.android.settings".equals(p.packageName))NotificationHooks.install(p.classLoader);
+                if("com.android.settings".equals(p.packageName)){
+                    NotificationHooks.install(p.classLoader);PermissionSettingsHooks.install(p.classLoader);
+                }
             }
             return;
         }

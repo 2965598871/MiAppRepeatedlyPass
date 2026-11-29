@@ -31,8 +31,17 @@ final class ManagementRouting {
                 @Override protected void beforeHookedMethod(Param m)throws Throwable{
                     Intent intent=(Intent)HookReflect.getObjectField(m.thisObject,"intent");
                     String caller=(String)HookReflect.getObjectField(m.thisObject,"callingPackage");
-                    if(!ManagementIntent.caller(caller)||!ManagementIntent.supported(intent))return;
+                    if(!ManagementIntent.supported(intent))return;
                     int launchUser=HookReflect.getIntField(m.thisObject,"userId");
+                    if(!ManagementIntent.caller(caller)){
+                        int callerUid=HookReflect.getIntField(m.thisObject,"callingUid");
+                        if(callerUid<0)callerUid=HookReflect.getIntField(m.thisObject,"realCallingUid");
+                        if(callerUid<0)callerUid=Binder.getCallingUid();
+                        int callerUser=ManagementIntent.userOfUid(callerUid);
+                        if(!DisplayHooks.isClone(callerUser)||!java.util.Objects.equals(caller,ManagementIntent.packageName(intent)))return;
+                        // Untrusted extras must not select a different user's permission page.
+                        intent=ManagementIntent.withIdentity(intent,callerUser,callerUid);launchUser=callerUser;
+                    }
                     long token=Binder.clearCallingIdentity();
                     try{
                         Intent corrected=normalize(intent,launchUser);if(corrected==null)return;
