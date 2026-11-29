@@ -16,8 +16,8 @@ def main():
     classes.mkdir(parents=True,exist_ok=True)
     cp=os.pathsep.join(str(p) for p in (ROOT/'build/bridge-classes',deps['api'],build.ANDROID,classes))
     subprocess.run(['javac','--release','17','-encoding','UTF-8','-cp',cp,'-d',str(classes),
-                    *[str(ROOT/'ci'/name) for name in ('ModernHookTest.java','HealthStateTest.java','RootProviderTest.java','ActivationStatusTest.java','SystemHookInstallTest.java')]],check=True)
-    for test in ('ModernHookTest','HealthStateTest','ActivationStatusTest'):
+                    *[str(ROOT/'ci'/name) for name in ('ModernHookTest.java','HealthStateTest.java','RootProviderTest.java','ActivationStatusTest.java','SystemHookInstallTest.java','CloneRoutingTest.java','CloneRoutingDeviceTest.java')]],check=True)
+    for test in ('ModernHookTest','HealthStateTest','ActivationStatusTest','CloneRoutingTest'):
         subprocess.run(['java','-cp',cp,'io.github.isxlan0.miappxspace.'+test,str(output)],check=True)
 
 if __name__=='__main__':main()

@@ -34,6 +34,17 @@ public final class SystemHookInstallTest {
                 default:return identity(p,m,a);
             }
         });
+        if(args.length>0&&args[0].equals("settings")){
+            Hooks.api=api;
+            android.os.Looper.prepareMainLooper();
+            Object thread=Class.forName("android.app.ActivityThread").getMethod("systemMain").invoke(null);
+            android.content.Context context=(android.content.Context)Reflect.call(thread,"getSystemContext");
+            ClassLoader settingsLoader=context.createPackageContext("com.android.settings",android.content.Context.CONTEXT_INCLUDE_CODE|android.content.Context.CONTEXT_IGNORE_SECURITY).getClassLoader();
+            Hooks.begin();PermissionSettingsHooks.install(settingsLoader);int settingsCount=Hooks.commit();
+            if(settingsCount!=9)throw new AssertionError("Special permission hooks missing");
+            System.out.println("PASS: special-access Settings hooks resolve against the installed Settings APK; no real hooks installed");
+            return;
+        }
         ProfileHook module=new ProfileHook();module.attachFramework(api,()->{});
         module.onModuleLoaded(new io.github.libxposed.api.XposedModuleInterface.ModuleLoadedParam(){
             public boolean isSystemServer(){return true;}
@@ -49,6 +60,8 @@ public final class SystemHookInstallTest {
             if(methods.stream().noneMatch(m->m.getName().equals(required)))throw new AssertionError("Missing functional hook: "+required);
         }
         if(count<20)throw new AssertionError("Incomplete functional installation: "+count);
+        if(methods.stream().noneMatch(m->m.getName().equals("resolveXSpaceIntent")&&m.getDeclaringClass().getName().equals("com.android.server.wm.ActivityStarterImpl")))
+            throw new AssertionError("Resolver caller identity hook missing");
         System.out.println("PASS: API 102 process=system resolves "+count+" functional hooks on the current ROM; no real hooks installed");
     }
 }
