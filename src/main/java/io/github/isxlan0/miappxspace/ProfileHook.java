@@ -164,13 +164,17 @@ public final class ProfileHook extends io.github.libxposed.api.XposedModule {
         HookReflect.findAndHookMethod(xspace,"canCrossUser",int.class,int.class,new HookCallback(){
             @Override protected void afterHookedMethod(Param m){
                 int from=(Integer)m.args[0],to=(Integer)m.args[1];
-                if((from==0&&extra(to))||(to==0&&extra(from)))m.setResult(true);
+                if(ProfileRouting.crossUser(from,to))m.setResult(true);
             }
         });
         Class<?> manager=HookReflect.findClass("com.miui.server.xspace.XSpaceManagerServiceImpl",p.classLoader);
+        HookReflect.findMethodExact(manager,"resolveActivity",android.content.Intent.class,
+            HookReflect.findClass("com.android.server.wm.ActivityTaskSupervisor",p.classLoader),String.class,int.class,
+            HookReflect.findClass("android.app.ProfilerInfo",p.classLoader),int.class,int.class,int.class);
         ProfileBackend.install(p.classLoader);
         DisplayHooks.install(p.classLoader);
         ManagementRouting.install(p.classLoader);
+        RoutingIdentity.install(p.classLoader);
         // Extend the existing MIUI resolver using actual installed native instances.
         if(Hooks.hookAllMethods(manager,"checkXSpaceControl",new HookCallback(){
             @Override protected void beforeHookedMethod(Param m)throws Throwable{
@@ -178,8 +182,8 @@ public final class ProfileHook extends io.github.libxposed.api.XposedModule {
             }
         }).isEmpty())throw new IllegalStateException("XSpace launch control missing");
         if(Hooks.hookAllMethods(manager,"resolveXSpaceIntent",new HookCallback(){
-            @Override protected void beforeHookedMethod(Param m){
-                if(extra((Integer)m.args[6])&&!((android.content.Intent)m.args[1]).hasExtra("android.intent.extra.xspace_cached_uid"))m.setResult(m.args[0]);
+            @Override protected void beforeHookedMethod(Param m)throws Throwable{
+                ProfileRouting.resolve(m);
             }
         }).isEmpty())throw new IllegalStateException("XSpace intent resolver missing");
         Hooks.hookAllMethods(manager,"getUserTypeCount",new HookCallback(){

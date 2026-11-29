@@ -83,17 +83,23 @@ final class NativePages {
     }
     static void dropdown(Object fragment,Object row,String resolverKey,int[] ids,CharSequence label)throws Exception{
         Context c=(Context)Reflect.call(fragment,"getContext");Activity activity=(Activity)Reflect.call(fragment,"getActivity");String pkg=activity.getIntent().getStringExtra("package_name");
-        String[] entries=new String[ids.length+1],values=new String[ids.length+1];entries[0]="每次询问";values[0]="-1";
+        SharedPreferences prefs=c.getSharedPreferences("miapp_xspace_defaults",0);String savedKey=pkg+"|"+resolverKey;
+        boolean custom="*".equals(resolverKey)&&ResolverDefaults.hasOverrides(prefs.getAll(),pkg);
+        String[] entries=new String[ids.length+1+(custom?1:0)],values=new String[entries.length];entries[0]="每次询问";values[0]="-1";
         for(int i=0;i<ids.length;i++){entries[i+1]=CloneSlots.label(label,ids[i]);values[i+1]=Integer.toString(ids[i]);}
+        if(custom){entries[entries.length-1]="按已记住的选择";values[values.length-1]=Integer.toString(ResolverDefaults.CUSTOM);}
         JavaBindings.call("dropdown.entries",row,(Object)entries);JavaBindings.call("dropdown.values",row,(Object)values);
         JavaBindings.set("dropdown.field",row,values);
-        SharedPreferences prefs=c.getSharedPreferences("miapp_xspace_defaults",0);String savedKey=pkg+"|"+resolverKey;
         int saved=prefs.getInt(savedKey,-1);
         if(saved>=0&&!CloneSlots.contains(ids,saved)){prefs.edit().remove(savedKey).apply();saved=-1;}
-        JavaBindings.call("dropdown.select",row,Integer.toString(saved));Reflect.call(row,"setEnabled",ids.length>1);
+        JavaBindings.call("dropdown.select",row,Integer.toString(custom?ResolverDefaults.CUSTOM:saved));Reflect.call(row,"setEnabled",ids.length>1);
         listener(row,"setOnPreferenceChangeListener",value->{
             int user=Integer.parseInt(value.toString());
-            if(user<0)prefs.edit().remove(savedKey).apply();else prefs.edit().putInt(savedKey,user).apply();
+            if(user==ResolverDefaults.CUSTOM)return false;
+            SharedPreferences.Editor edit=prefs.edit();
+            // Changing the package-wide choice also resets remembered per-activity choices.
+            if("*".equals(resolverKey))for(String key:prefs.getAll().keySet())if(key.startsWith(pkg+"|"))edit.remove(key);
+            edit.putInt(savedKey,user).apply();
             Class<?> settings=HookReflect.findClass("android.provider.MiuiSettings$XSpace",c.getClassLoader());
             HookReflect.callStaticMethod(settings,"setAskType",c,resolverKey,user==0?1:user==999?2:0);
             return true;

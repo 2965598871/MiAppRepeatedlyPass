@@ -108,11 +108,11 @@ final class SecurityUi {
         if("com.miui.voiceassist".equals(calling)||"com.google.android.googlequicksearchbox".equals(calling))key=calling+"-"+pkg;
         final String savedKey=pkg+"|"+key;
         SharedPreferences prefs=context.getSharedPreferences("miapp_xspace_defaults",0);
-        int saved=prefs.getInt(savedKey,prefs.getInt(pkg+"|*",-1));
         Class<?> settings=HookReflect.findClass("android.provider.MiuiSettings$XSpace",context.getClassLoader());
-        if(saved<0){int ask=(Integer)HookReflect.callStaticMethod(settings,"getAskType",context,key);if(ask==1)saved=0;else if(ask==2)saved=999;}
+        int ask=(Integer)HookReflect.callStaticMethod(settings,"getAskType",context,key);
+        int saved=outer.getBooleanExtra(ProfileRouting.FORCE_ASK,false)?ResolverDefaults.ASK:
+            ResolverDefaults.selected(prefs.getAll(),pkg,key,ask,ids);
         for(int id:ids)if(id==saved){launch(runner,original,outer,id);return;}
-        if(saved>=0)prefs.edit().remove(savedKey).apply();
         Object builder=JavaBindings.get("resolver.builder",runner);
         JavaBindings.call("dialog.cancelable",builder,false);JavaBindings.call("dialog.icon",builder);JavaBindings.call("dialog.title",builder,"选择要使用的应用");
         LinearLayout content=new LinearLayout(context);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(dp(context,20),dp(context,6),dp(context,20),dp(context,8));
