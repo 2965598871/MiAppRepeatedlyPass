@@ -69,7 +69,7 @@ final class NativePages {
         Reflect.call(category,"setOrder",10);JavaBindings.call("pref.add",screen,category);
         HookReflect.setAdditionalInstanceField(fragment,"miapp.page",category);
         if(selected<0){
-            Object note=pref(c,"miuix.preference.PreferenceCategory","miapp.limit","最多创建 3 个分身(系统提供1个+模块额外提供2个)");Reflect.call(note,"setOrder",11);JavaBindings.call("pref.add",screen,note);
+            Object note=pref(c,"miuix.preference.PreferenceCategory","miapp.limit","最多创建 6 个分身(系统提供1个+模块额外提供5个)");Reflect.call(note,"setOrder",11);JavaBindings.call("pref.add",screen,note);
             Object defaults=pref(c,"miuix.preference.DropDownPreference","miapp.default","默认打开应用");
             JavaBindings.call("pref.add",personal,defaults);HookReflect.setAdditionalInstanceField(fragment,"miapp.default",defaults);
             // Preserve WeChat/QQ's native payment/login/share rows; unknown apps use a general default row.
@@ -113,8 +113,20 @@ final class NativePages {
         CharSequence label=c.getPackageManager().getApplicationLabel(c.getPackageManager().getApplicationInfo(pkg,0));
         Object category=HookReflect.getAdditionalInstanceField(fragment,"miapp.page");JavaBindings.call("pref.clear",category);
         if(selected>=0){
+            try{
+                android.widget.TextView title=(android.widget.TextView)activity.findViewById(JavaBindings.resource("id/name"));
+                if(title!=null){
+                    String custom=null;
+                    try{custom=ProfileRpc.call("query-name",pkg,selected).getString("name");}catch(Throwable ignored){}
+                    title.setText(custom!=null?custom:CloneSlots.label(label,selected));
+                }
+            }catch(Throwable ignored){}
             Object start=pref(c,"miuix.preference.TextPreference","miapp.start","启动 "+CloneSlots.label(label,selected));JavaBindings.call("pref.add",category,start);
             listener(start,"setOnPreferenceClickListener",value->{SecurityUi.start(c,pkg,selected);return true;});
+            Object rename=pref(c,"miuix.preference.TextPreference","miapp.rename","重命名分身");
+            Reflect.call(rename,"setSummary","自定义桌面显示名称，清空恢复默认");
+            JavaBindings.call("pref.add",category,rename);
+            listener(rename,"setOnPreferenceClickListener",value->{SecurityUi.renameClone(activity,c,pkg,selected,CloneSlots.label(label,selected),fragment);return true;});
             Object remove=pref(c,"miuix.preference.TextPreference","miapp.remove","删除这个分身");JavaBindings.call("pref.add",category,remove);
             listener(remove,"setOnPreferenceClickListener",value->{
                 Reflect.call(remove,"setTitle","确认删除 "+CloneSlots.label(label,selected));Reflect.call(remove,"setSummary","删除会清除这个分身的全部应用数据，再次点击确认。");

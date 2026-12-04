@@ -10,6 +10,7 @@ until [ "$(/system/bin/getprop sys.boot_completed)" = 1 ]; do sleep 2; done
 # atomically and survives boots; native Runtime reloads it on the next DTO encode.
 last_labels=
 last_state=
+last_names=
 while [ -d "$MODDIR" ] && [ ! -f "$MODDIR/disable" ] && [ ! -f "$MODDIR/remove" ]; do
   if ! /system/bin/timeout -k 2 12 "$MODDIR/bin/miapp" health "$MODDIR" > "$MODDIR/health.log" 2>&1; then
     miapp_description "状态检查失败或超时：查看 health.log"
@@ -25,6 +26,14 @@ while [ -d "$MODDIR" ] && [ ! -f "$MODDIR/disable" ] && [ ! -f "$MODDIR/remove" 
   if [ "$current_state" != "$last_state" ]; then
     if "$MODDIR/bin/miapp" repair-launcher > "$MODDIR/launcher-repair.log" 2>&1; then
       last_state="$current_state"
+    fi
+  fi
+  # Custom clone names: the system hook stores them in the registry (it cannot
+  # write the launcher files dir); sync them into the launcher label file here.
+  current_names=$(stat -c '%Y:%i:%s' /data/system/miapp_xspace/clones.properties 2>/dev/null)
+  if [ "$current_names" != "$last_names" ]; then
+    if "$MODDIR/bin/miapp" sync-names > "$MODDIR/names.log" 2>&1; then
+      last_names="$current_names"
     fi
   fi
   sleep 15

@@ -75,7 +75,11 @@ final class ProfileBackend {
                 Bundle result=new Bundle();long identity=0;boolean cleared=false;
                 try{
                     data.enforceInterface(ProfileRpc.TOKEN);
-                    String op=data.readString(),pkg=data.readString();int id=data.readInt();data.enforceNoDataAvail();
+                    String op=data.readString(),pkg=data.readString();int id=data.readInt();
+                    // Only "rename" appends an extra string; other callers stop at the id.
+                    String name=null;
+                    if(data.dataAvail()>0)name=data.readString();
+                    if(name==null)data.enforceNoDataAvail();
                     boolean readonly="spaces".equals(op);
                     boolean notificationPolicy=NotificationPolicyAccess.operation(op);
                     if(notificationPolicy){
@@ -96,9 +100,9 @@ final class ProfileBackend {
                             result.putIntArray("ids",spaces(CloneRegistry.read()));
                             result.putString("version",BuildConfig.VERSION_NAME);
                         }
-                        else if("instances".equals(op))execute(op,pkg,id,CloneRegistry.read(),result);
+                        else if("instances".equals(op))execute(op,pkg,id,CloneRegistry.read(),result,name);
                         else try(FileOutputStream out=new FileOutputStream(new File(Registry.DIR,"profile-control.lock"),true);FileLock lock=out.getChannel().lock()){
-                            execute(op,pkg,id,CloneRegistry.read(),result);
+                            execute(op,pkg,id,CloneRegistry.read(),result,name);
                         }
                     }
                 }catch(Throwable e){
@@ -109,10 +113,26 @@ final class ProfileBackend {
             }
         }).isEmpty())throw new IllegalStateException("XSpace system endpoint missing");
     }
-    static void execute(String op,String pkg,int id,Properties p,Bundle out)throws Exception{
+    static void execute(String op,String pkg,int id,Properties p,Bundle out,String name)throws Exception{
         if("reset-plan".equals(op)){out.putIntArray("ids",ProfileReset.plan(p));return;}
         if("reset".equals(op)){ProfileReset.remove(p);out.putBoolean("complete",true);return;}
         if(pkg==null||!Registry.PACKAGE.matcher(pkg).matches())throw new IllegalArgumentException("Invalid package");
+        // Custom clone names live in the registry; the root service loop syncs
+        // them into the launcher label file (this process cannot write there).
+        if("query-name".equals(op)||"rename".equals(op)){
+            if(!CloneSlots.contains(CloneSlots.USERS,id))throw new SecurityException("Invalid clone target");
+            verify(id,p);
+            String key="name."+id+"."+pkg;
+            if("query-name".equals(op)){
+                String current=p.getProperty(key);
+                if(current!=null)out.putString("name",current);
+                return;
+            }
+            String safe=CustomNames.sanitize(name);
+            if(safe==null)p.remove(key);else p.setProperty(key,safe);
+            CloneRegistry.write(p);
+            out.putBoolean("complete",true);return;
+        }
         if("instances".equals(op)){out.putIntArray("ids",instances(pkg,p));return;}
         if("add".equals(op)){
             if(!installed(pkg,0))throw new IllegalStateException("Original application missing");

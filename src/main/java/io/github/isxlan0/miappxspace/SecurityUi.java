@@ -98,6 +98,32 @@ final class SecurityUi {
         ProfileStartup.boot(ProfileBackend.service("activity","android.app.IActivityManager"),
                             ProfileBackend.service("user","android.os.IUserManager"),id);
     }
+    /** Names are stored in the module registry via the system RPC; the root
+     * service loop syncs them into the launcher label file within ~15s. */
+    static void renameClone(Activity activity,Context c,String pkg,int user,String fallback,Object fragment){
+        LinearLayout box=new LinearLayout(c);box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(c,24),dp(c,12),dp(c,24),0);
+        EditText input=new EditText(c);input.setSingleLine(true);
+        String preset=fallback;
+        try{Bundle current=ProfileRpc.call("query-name",pkg,user);if(current.containsKey("name"))preset=current.getString("name");}
+        catch(Throwable ignored){}
+        input.setText(preset);input.setSelection(input.getText().length());
+        box.addView(input);
+        TextView hint=new TextView(c);
+        hint.setText("保存后约半分钟内桌面图标与标题自动刷新；清空并保存即恢复默认名称");
+        hint.setTextSize(12);box.addView(hint);
+        new AlertDialog.Builder(activity).setTitle("重命名分身").setView(box)
+            .setPositiveButton("保存",(d,w)->{
+                String text=input.getText().toString().trim();
+                async(c,"正在保存名称…",()->ProfileRpc.call("rename",pkg,user,text),()->{
+                    if(!valid(activity))return;
+                    new Handler(Looper.getMainLooper()).postDelayed(()->{
+                        try{NativePages.refresh(fragment);}catch(Throwable ignored){}
+                    },1500);
+                });
+            })
+            .setNegativeButton("取消",null).show();
+    }
     static void chooser(Object runner,Intent outer,String pkg,int[] ids)throws Exception{
         Activity activity=(Activity)JavaBindings.get("resolver.activity",runner);Context context=activity;
         Intent original=outer.getParcelableExtra("android.intent.extra.xspace_resolver_activity_original_intent");

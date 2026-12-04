@@ -72,6 +72,8 @@ public final class ProfileHook extends io.github.libxposed.api.XposedModule {
                 if("com.miui.securitycore".equals(p.packageName))try{JavaBindings.prepare(p.appInfo,p.classLoader);}
                 catch(Exception error){logRefusal("Java adaptation refused",error);throw error;}
                 ClientHook.install(p);
+                if("com.miui.home".equals(p.packageName))try{LauncherRename.install(p.classLoader);}
+                catch(Throwable error){logRefusal("Launcher rename adaptation refused",error instanceof Exception?(Exception)error:new IllegalStateException(error));}
                 if("com.miui.securitycore".equals(p.packageName))SecurityUi.install(p.classLoader);
                 if("com.miui.securitycenter".equals(p.packageName))try{ManagementHooks.install(p.appInfo,p.classLoader);}
                 catch(Exception error){logRefusal("App management adaptation refused",error);throw error;}
