@@ -35,7 +35,7 @@ if [ -f "$DATA_DIR/registry.properties" ]; then
 fi
 set_perm_recursive "$MODPATH" 0 0 0755 0644
 set_perm "$MIAPP_INSTALL_LOG" 0 0 0600
-for script in customize.sh install-diagnostics.sh prepare-native.sh post-fs-data.sh status-description.sh service.sh action.sh uninstall.sh bin/miapp bin/prepare-system; do
+for script in customize.sh install-diagnostics.sh prepare-native.sh post-fs-data.sh status-description.sh service.sh sync-refresh.sh action.sh uninstall.sh bin/miapp bin/prepare-system; do
   set_perm "$MODPATH/$script" 0 0 0755
 done
 mkdir -p "$DATA_DIR"
