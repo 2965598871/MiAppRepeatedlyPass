@@ -111,9 +111,9 @@ public final class ProfileHook extends io.github.libxposed.api.XposedModule {
         HookCallback quota=new HookCallback(){
             @Override protected void afterHookedMethod(Param m)throws Throwable{
                 if(CloneRegistry.TYPE.equals(Reflect.call(m.thisObject,"getName"))){
-                    // Existing legacy spaces remain usable without consuming the three new slots.
+                    // Existing legacy spaces remain usable without consuming the module slots.
                     int legacy=0;Properties p=CloneRegistry.read();
-                    for(int id=CloneRegistry.MIN;id<997;id++)if(CloneRegistry.extra(id,p)){
+                    for(int id=CloneRegistry.MIN;id<=CloneRegistry.MAX;id++)if(!CloneSlots.allowed(id)&&CloneRegistry.extra(id,p)){
                         Object u=Reflect.call(HookReflect.getStaticObjectField(ums,"sInstance"),"getUserInfo",id);
                         if(u!=null&&CloneRegistry.TYPE.equals(u.getClass().getField("userType").get(u))&&Integer.valueOf(0).equals(u.getClass().getField("profileGroupId").get(u)))legacy++;
                     }
@@ -133,7 +133,7 @@ public final class ProfileHook extends io.github.libxposed.api.XposedModule {
                 if(target<0)return;
                 try{
                     int id=target;Properties registry=CloneRegistry.read();
-                    if(!CloneSlots.allowed(id))throw new SecurityException("Only 998 and 997 may be created by this module");
+                    if(!CloneSlots.allowed(id))throw new SecurityException("Only module slots 998/997/996/995/994 may be created by this module");
                     if(!registry.containsKey("pending."+id)||!CloneRegistry.extra(id,registry))throw new SecurityException("No protected creation request for "+id);
                         Object existing=Reflect.call(m.thisObject,"getUserInfo",id);
                         if(existing!=null)throw new IllegalStateException("Requested ID already exists: "+id);

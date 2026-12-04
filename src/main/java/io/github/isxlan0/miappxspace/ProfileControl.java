@@ -42,7 +42,7 @@ public final class ProfileControl {
         System.out.println("XSpace "+id+" ready: unlocked and visible on owner display");
     }
     static void space(int id,Properties p)throws Exception{
-        ready();if(id!=998&&id!=997)throw new IllegalArgumentException("新增空间只允许 998、997；999 由系统双开服务创建。");
+        ready();if(!CloneSlots.allowed(id)||id==CloneSlots.STOCK)throw new IllegalArgumentException("新增空间只允许模块槽位 998、997、996、995、994；999 由系统双开服务创建。");
         if(info(id)!=null){verify(id,p,true);System.out.println("Existing owned CLONE profile "+id);return;}
         String token=UUID.randomUUID().toString();p.setProperty("space."+id,"pending:"+token);p.setProperty("pending."+id,token);CloneRegistry.write(p);
         try{
@@ -115,7 +115,7 @@ public final class ProfileControl {
         try{
             if(android.os.Process.myUid()!=0)throw new SecurityException("Root required");
             if(a.length==2&&a[0].equals("health")){ModuleHealth.update(new File(a[1]));System.exit(0);return;}
-            if(a.length==0||a[0].equals("help")){System.out.println("MiApp XSpace "+BuildConfig.VERSION_NAME+"\nstatus | list | create-space ID | create PACKAGE ID | start PACKAGE ID | remove PACKAGE ID | remove-space ID | recover ID | boot-spaces | reset-plan | remove-all | launcher-plan | repair-launcher\n顺序为 999（应用2，系统分身）、998（应用3）、997（应用4）；每个应用最多三个分身。删除会清除对应数据。");return;}
+            if(a.length==0||a[0].equals("help")){System.out.println("MiApp XSpace "+BuildConfig.VERSION_NAME+"\nstatus | list | create-space ID | create PACKAGE ID | start PACKAGE ID | remove PACKAGE ID | remove-space ID | recover ID | boot-spaces | reset-plan | remove-all | launcher-plan | repair-launcher\n顺序为 999（应用2，系统分身）、998（应用3）、997（应用4）、996（应用5）、995（应用6）、994（应用7）；每个应用最多六个分身。删除会清除对应数据。");return;}
             if(a[0].equals("status")){System.out.println("System hook active: "+Control.ready());try{ready();System.out.println("Mode: native-clone-profiles");}catch(Exception e){System.out.println(e.getMessage());}System.out.println(Control.run(CMD,"user","list","-v","--all"));return;}
             if(a[0].equals("list")){Properties p=CloneRegistry.read();for(String k:new TreeSet<>(p.stringPropertyNames()))System.out.println(k+"="+p.getProperty(k));return;}
             if(a[0].equals("refresh-titles")){LauncherTitles.refresh();return;}

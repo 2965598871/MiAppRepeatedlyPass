@@ -58,7 +58,7 @@ static void replace_owned(uint8_t* slot,const uint64_t* base,char suffix){
 static void numbered_item(void* item,void* serializer){
     auto bytes=static_cast<uint8_t*>(item);uint32_t tag;int32_t user;
     std::memcpy(&tag,bytes+0x200,4);std::memcpy(&user,bytes+0x204,4);
-    if(tag==1&&user>=997&&user<=999&&Security_is_xspace_user_id(user)){
+    if(tag==1&&user>=994&&user<=999&&Security_is_xspace_user_id(user)){
         uint64_t pkg[3];std::memcpy(pkg,bytes+0x60,24);
         if(valid_string(pkg,4096)){
             auto name=owner_label(std::string(reinterpret_cast<const char*>(pkg[1]),pkg[2]));
@@ -79,7 +79,7 @@ static void numbered_activity(uint64_t* out,const char* package,size_t length,in
     if(!info)return;
     void* handle=getUser(info);if(!handle)return;
     int32_t user=getId(handle);
-    if(user<997||user>999||!Security_is_xspace_user_id(user))return;
+    if(user<994||user>999||!Security_is_xspace_user_id(user))return;
     // Original get_text returns an owned Option<String> [capacity,pointer,length]
     // in the current locale. The bridge consumes and frees it after serialization.
     // This path appends to the current resource label without consulting the map.
@@ -152,5 +152,5 @@ bool miapp_install_runtime_titles(uintptr_t base){
     __builtin___clear_cache(reinterpret_cast<char*>(call),reinterpret_cast<char*>(call)+4);
     mprotect(reinterpret_cast<void*>(page),size,PROT_READ|PROT_EXEC);
     mprotect(reinterpret_cast<void*>(itemPage),size,PROT_READ|PROT_EXEC);
-    __android_log_print(ANDROID_LOG_INFO,"MiAppRuntimeTitles","Native activity labels active: 999=2, 998=3, 997=4");return true;
+    __android_log_print(ANDROID_LOG_INFO,"MiAppRuntimeTitles","Native activity labels active: 999=2, 998=3, 997=4, 996=5, 995=6, 994=7");return true;
 }
