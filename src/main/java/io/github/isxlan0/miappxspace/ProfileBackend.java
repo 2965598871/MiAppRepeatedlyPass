@@ -133,7 +133,20 @@ final class ProfileBackend {
             CloneRegistry.write(p);
             out.putBoolean("complete",true);return;
         }
-        if("instances".equals(op)){out.putIntArray("ids",instances(pkg,p));return;}
+        if("instances".equals(op)){
+            out.putIntArray("ids",instances(pkg,p));
+            // Return custom names in the same call so the SecurityCore UI can
+            // render clone titles without a per-row Binder round trip.
+            Bundle names=new Bundle();
+            for(String key:p.stringPropertyNames())if(key.startsWith("name.")){
+                String rest=key.substring(5);int dot=rest.indexOf('.');
+                if(dot<=0||!rest.substring(dot+1).equals(pkg))continue;
+                String safe=CustomNames.sanitize(p.getProperty(key));
+                if(safe!=null)names.putString(rest.substring(0,dot),safe);
+            }
+            out.putBundle("names",names);
+            return;
+        }
         if("add".equals(op)){
             if(!installed(pkg,0))throw new IllegalStateException("Original application missing");
             ApplicationInfo original=(ApplicationInfo)Reflect.call(pm,"getApplicationInfo",pkg,0L,0);

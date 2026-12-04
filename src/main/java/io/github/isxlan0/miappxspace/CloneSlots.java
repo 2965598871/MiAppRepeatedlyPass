@@ -19,5 +19,12 @@ final class CloneSlots {
         if(id!=next)throw new IllegalStateException("请先创建应用"+(1001-next)+"（空间 "+next+"）。");
     }
     static String label(CharSequence base,int id){return base.toString()+(id==0?"":Integer.toString(1001-id));}
+    /** Prefer the user-defined clone name from the registry; fall back to the numeric label. */
+    @SuppressWarnings("unchecked")
+    static String display(android.os.Bundle names,CharSequence base,int id){
+        String custom=null;
+        if(names!=null)try{custom=names.getString(Integer.toString(id));}catch(Throwable ignored){}
+        return custom!=null&&!custom.isEmpty()?custom:label(base,id);
+    }
     static String description(int id){return id==0?"主应用":id==STOCK?"系统分身":"分身 "+(1000-id);}
 }
