@@ -146,8 +146,12 @@ static bool prefer_clone_labels(uintptr_t base){
     uintptr_t entry=base+miapp_layout.labelEntry;const uint32_t expected=0xaa0003e3;
     if(std::memcmp(reinterpret_cast<void*>(entry),&expected,4))return false;
     size_t size=sysconf(_SC_PAGESIZE);auto code=static_cast<uint32_t*>(nearby(entry,size));if(!code)return false;
+    // Accept all six module slots 994..999. The old #0x3e5/#2 pair only
+    // matched 997..999: 995/996 underflowed the unsigned compare and fell
+    // back to owner APK resources, so their custom names never reached the
+    // screen even when profileBadge was valid.
     const uint32_t ops[]={0xa9bf45f0,0xf85303b0,0xb841b210,0x7200021f,0x54000101,
-                         0x13017e10,0x510f9610,0x71000a1f,0x54000088,
+                         0x13017e10,0x510f8a10,0x7100161f,0x54000088,
                          0xa8c145f0,0xaa1603e0,0,0xa8c145f0,0xaa0003e3,0};
     std::memcpy(code,ops,sizeof(ops));uint32_t redirect;
     if(!branch(reinterpret_cast<uintptr_t>(code+11),base+miapp_layout.labelTarget,code+11)||
