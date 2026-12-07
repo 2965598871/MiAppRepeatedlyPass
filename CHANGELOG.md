@@ -2,6 +2,32 @@
 
 最新版本放在最前面。发布新版本时，在顶部增加版本段落，同时提高版本号和 versionCode；更新内容使用 Markdown 编写，小节标题使用三级标题。
 
+## 1.2.1
+versionCode: 10021
+
+### 全面代码审查修复（稳定性 / 兼容性 / 性能）
+
+- **性能**：Security_is_xspace_user_id 对模块固定槽位 994-999 直接返回 true，
+  去掉桌面重启风暴期数百次同步 Binder 查询，消除改名后重启桌面卡顿；同步修复
+  native status 偶发漏 996。
+- **兼容**：DexModel 接受 DEX 041（Android 12+/SDK 37 系统 DEX 格式），
+  避免 framework 适配被误拒。
+- **并发**：native 日志加 mutex 防止多线程互相截断；bundle_private_badge 的
+  original 指针改原子发布 + call_once，去掉 abort 改安全降级；dart_badge
+  native_status 临时文件名加入 tid 防并发冲突。
+- **缓存**：owner/custom 名称缓存从仅 inode 改为 (dev,ino,mtime,size) 四元组，
+  原地重写 TSV 也能即时刷新。
+- **自愈**：native 扫描瞬时拒绝改为有界重试（前 3 次视为 Pending），
+  避免一次 guard 冲突永久禁用图标改名。
+- **Java**：rename 命令纳入 profile-control.lock 保护，消除并发写注册表丢更新；
+  remove PACKAGE 999 不再因所有权校验恒失败；分身编号口径统一（1001-id）；
+  getUserBadgedLabel 补参数校验；Reflect.box 补全所有原始类型；SecurityUi.async
+  增加 after 回调异常保护。
+- **脚本**：service.sh 的 inotifyd 监听路径改为跟随实际注册表目录（兼容旧版升级
+  保留的 miapp_instances）；模块描述文案更新为 6 个分身；customize.sh 数据目录
+  初始化逐条检测失败、restorecon -R 覆盖锁文件；build_native.py 确保 module/bin 存在。
+- **测试**：native_titles_test 及路由测试覆盖扩展到全部六个槽位 994-999。
+
 ## 1.2.0
 versionCode: 10020
 

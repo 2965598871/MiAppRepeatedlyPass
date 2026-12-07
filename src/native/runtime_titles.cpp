@@ -17,11 +17,18 @@
 // during launcher restarts, losing hook evidence; append to the launcher's own
 // files directory instead. Truncated once per process start, capped at 512 rows.
 static void miapp_title_log(const char* fmt,...){
-    static unsigned rows=0;static bool fresh=false;
+    static unsigned rows=0;
     if(__atomic_fetch_add(&rows,1,__ATOMIC_RELAXED)>=512)return;
     char msg[512];va_list ap;va_start(ap,fmt);vsnprintf(msg,sizeof(msg),fmt,ap);va_end(ap);
-    if(FILE* f=fopen("/data/user_de/0/com.miui.home/files/miapp-titles.log",fresh?"a":"w")){
-        fprintf(f,"%s\n",msg);fclose(f);fresh=true;
+    // Serialize the whole open/write/close so concurrent Dart threads never
+    // race on `fresh` or truncate each other's output.
+    static std::mutex logMutex;
+    static bool fresh=false;
+    {
+        std::lock_guard<std::mutex> guard(logMutex);
+        if(FILE* f=fopen("/data/user_de/0/com.miui.home/files/miapp-titles.log",fresh?"a":"w")){
+            fprintf(f,"%s\n",msg);fclose(f);fresh=true;
+        }
     }
     __android_log_print(ANDROID_LOG_INFO,"MiAppRuntimeTitles","%s",msg);
 }
@@ -37,14 +44,15 @@ using Encode=void(*)(void*,void*);
 static Encode encode=nullptr;
 static std::mutex labelsMutex;
 static std::unordered_map<std::string,std::string> labels;
-static ino_t labelInode=0;
+static struct stat labelStamp{};
 #ifndef MIAPP_OWNER_LABELS_PATH
 #define MIAPP_OWNER_LABELS_PATH "/data/user_de/0/com.miui.home/files/miapp-owner-labels.tsv"
 #endif
 static std::string owner_label(const std::string& package){
     std::lock_guard<std::mutex> guard(labelsMutex);
     const char* path=MIAPP_OWNER_LABELS_PATH;struct stat state{};
-    if(!stat(path,&state)&&state.st_ino!=labelInode){
+    if(!stat(path,&state)&&(state.st_dev!=labelStamp.st_dev||state.st_ino!=labelStamp.st_ino||
+       state.st_mtime!=labelStamp.st_mtime||state.st_size!=labelStamp.st_size)){
         FILE* file=std::fopen(path,"r");
         if(file){
             std::unordered_map<std::string,std::string> next;char line[8192];
@@ -53,7 +61,7 @@ static std::string owner_label(const std::string& package){
                 size_t n=std::strlen(tab);while(n&&(tab[n-1]=='\n'||tab[n-1]=='\r'))tab[--n]=0;
                 if(n&&n<4096)next.emplace(line,tab);
             }
-            std::fclose(file);labels.swap(next);labelInode=state.st_ino;
+            std::fclose(file);labels.swap(next);labelStamp=state;
         }
     }
     auto found=labels.find(package);return found==labels.end()?std::string():found->second;
@@ -61,7 +69,7 @@ static std::string owner_label(const std::string& package){
 
 static std::mutex customsMutex;
 static std::unordered_map<std::string,std::string> customs;
-static ino_t customInode=0;
+static struct stat customStamp{};
 #ifndef MIAPP_CUSTOM_NAMES_PATH
 #define MIAPP_CUSTOM_NAMES_PATH "/data/user_de/0/com.miui.home/files/miapp-custom-names.tsv"
 #endif
@@ -70,7 +78,8 @@ static ino_t customInode=0;
 static std::string custom_label(const std::string& package,int32_t user){
     std::lock_guard<std::mutex> guard(customsMutex);
     const char* path=MIAPP_CUSTOM_NAMES_PATH;struct stat state{};
-    if(!stat(path,&state)&&state.st_ino!=customInode){
+    if(!stat(path,&state)&&(state.st_dev!=customStamp.st_dev||state.st_ino!=customStamp.st_ino||
+       state.st_mtime!=customStamp.st_mtime||state.st_size!=customStamp.st_size)){
         FILE* file=std::fopen(path,"r");
         if(file){
             std::unordered_map<std::string,std::string> next;char line[8192];int lines=0;
@@ -80,7 +89,7 @@ static std::string custom_label(const std::string& package,int32_t user){
                 size_t n=std::strlen(second);while(n&&(second[n-1]=='\n'||second[n-1]=='\r'))second[--n]=0;
                 if(n&&n<4096){next.emplace(std::string(line)+"\t"+first,std::string(second,n));lines++;}
             }
-            std::fclose(file);customs.swap(next);customInode=state.st_ino;
+            std::fclose(file);customs.swap(next);customStamp=state;
             __android_log_print(ANDROID_LOG_INFO,"MiAppCustomLabel","Loaded %d custom names (ino=%llu) path=%s",lines,(unsigned long long)state.st_ino,path);
         }else{
             __android_log_print(ANDROID_LOG_WARN,"MiAppCustomLabel","fopen FAILED errno=%d path=%s",errno,path);

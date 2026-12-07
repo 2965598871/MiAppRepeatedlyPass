@@ -26,5 +26,5 @@ final class CloneSlots {
         if(names!=null)try{custom=names.getString(Integer.toString(id));}catch(Throwable ignored){}
         return custom!=null&&!custom.isEmpty()?custom:label(base,id);
     }
-    static String description(int id){return id==0?"主应用":id==STOCK?"系统分身":"分身 "+(1000-id);}
+    static String description(int id){return id==0?"主应用":id==STOCK?"系统分身":"分身 "+(1001-id);}
 }

@@ -92,7 +92,9 @@ public final class ProfileControl {
     }
     static void remove(String packageName,int id,Properties p)throws Exception{
         pkg(packageName);Object u=verify(id,p,id!=999);String key="app."+id+"."+packageName;
-        if(!field(u,"serialNumber").toString().equals(p.getProperty(key)))throw new IllegalStateException("App installation not owned by this module; refusing removal");
+        // The stock 999 install is created by the ROM, never registered by us;
+        // ownership is proven by the serial recorded at creation for other ids.
+        if(id!=999&&!field(u,"serialNumber").toString().equals(p.getProperty(key)))throw new IllegalStateException("App installation not owned by this module; refusing removal");
         if(installed(packageName,id))System.out.println(Control.run(CMD,"package","uninstall","--user",Integer.toString(id),packageName));
         if(installed(packageName,id))throw new IOException("App remains installed");p.remove(key);CloneRegistry.write(p);
         LauncherCleanup.repair(true);
@@ -120,21 +122,18 @@ public final class ProfileControl {
             if(a[0].equals("set-title")&&a.length>=4){pkg(a[1]);int target=id(a[2]);String title=CustomNames.sanitize(a[3]);if(title==null)throw new IllegalArgumentException("Invalid title");LauncherTitlesRepair.apply(a[1],target,title);return;}
             if(a[0].equals("list")){Properties p=CloneRegistry.read();for(String k:new TreeSet<>(p.stringPropertyNames()))System.out.println(k+"="+p.getProperty(k));return;}
             if(a[0].equals("refresh-titles")){LauncherTitles.refresh();return;}
-            if(a[0].equals("rename")&&a.length>=3){pkg(a[1]);int target=id(a[2]);
-                Properties p=CloneRegistry.read();String key="name."+target+"."+a[1];
-                String safe=CustomNames.sanitize(a.length>3?a[3]:"");
-                if(safe==null)p.remove(key);else p.setProperty(key,safe);
-                CloneRegistry.write(p);syncNames();
-                // Persist the name into the launcher's favorites.title: HyperOS
-                // caches icon titles in its database and never re-reads labels
-                // for icons created outside the stock clone flow.
-                if(safe!=null)try{LauncherTitlesRepair.apply(a[1],target,safe);}catch(Exception e){System.err.println("title repair failed: "+e.getMessage());}
-                return;}
             if(a[0].equals("sync-names")){syncNames();return;}
             Registry.DIR.mkdirs();
             try(FileOutputStream f=new FileOutputStream(new File(Registry.DIR,"profile-control.lock"),true);FileLock l=f.getChannel().lock()){
                 Properties p=CloneRegistry.read();String cmd=a[0];
-                if(cmd.equals("launcher-plan"))LauncherCleanup.repair(false);
+                if(cmd.equals("rename")&&a.length>=3){
+                    pkg(a[1]);int target=id(a[2]);String key="name."+target+"."+a[1];
+                    String safe=CustomNames.sanitize(a.length>3?a[3]:"");
+                    if(safe==null)p.remove(key);else p.setProperty(key,safe);
+                    CloneRegistry.write(p);syncNames();
+                    if(safe!=null)try{LauncherTitlesRepair.apply(a[1],target,safe);}catch(Exception e){System.err.println("title repair failed: "+e.getMessage());}
+                }
+                else if(cmd.equals("launcher-plan"))LauncherCleanup.repair(false);
                 else if(cmd.equals("repair-launcher"))LauncherCleanup.repair(true);
                 else if(cmd.equals("create-space"))space(id(a[1]),p);
                 else if(cmd.equals("create"))create(a[1],id(a[2]),p);

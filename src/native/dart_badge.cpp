@@ -8,6 +8,7 @@
 #include <pthread.h>
 #include <sys/mman.h>
 #include <unistd.h>
+#include <sys/syscall.h>
 #include <fcntl.h>
 #include <string>
 #include <sstream>
@@ -39,7 +40,8 @@ static void native_status(const char* state,const char* detail){
     std::istringstream fields(end+2);std::string start;
     for(int i=0;i<=19;i++)if(!(fields>>start))return;
     const char* path=MIAPP_NATIVE_STATUS_PATH;
-    std::string temporary=std::string(path)+"."+std::to_string(getpid())+".tmp";
+    // Include tid so concurrent threads never truncate the same temp file.
+    std::string temporary=std::string(path)+"."+std::to_string(getpid())+"."+std::to_string(syscall(SYS_gettid))+".tmp";
     int fd=open(temporary.c_str(),O_WRONLY|O_CREAT|O_TRUNC|O_NOFOLLOW|O_CLOEXEC,0600);
     if(fd<0){__android_log_print(ANDROID_LOG_WARN,"MiAppDartBadge","Cannot write native health: %d",errno);return;}
     FILE* out=fdopen(fd,"w");if(!out){close(fd);return;}
@@ -174,7 +176,13 @@ static MiappInstallState try_install(){
         native_status("starting","Recognizing launcher libraries before native API return");
         auto started=std::chrono::steady_clock::now();
         uintptr_t base=0,native=0;int result=miapp_scan_runtime(miapp_layout,base,native);
-        if(result<0){native_status("error",miapp_scan_error());return MiappInstallState::Failed;}
+        if(result<0){
+            // A transient guard conflict (another module mid-patch, APK swap)
+            // must not permanently disable rename. Retry a few times first.
+            static std::atomic<int> scanFailures{0};
+            if(scanFailures.fetch_add(1,std::memory_order_relaxed)<3)return MiappInstallState::Pending;
+            native_status("error",miapp_scan_error());return MiappInstallState::Failed;
+        }
         if(result==1){
             if(!miapp_validate_runtime()){native_status("error",miapp_scan_error());return MiappInstallState::Failed;}
             if(!patch(base)||!prefer_clone_labels(base)||!miapp_install_runtime_titles(native)){

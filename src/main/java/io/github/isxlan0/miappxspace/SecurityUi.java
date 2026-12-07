@@ -79,7 +79,8 @@ final class SecurityUi {
             Throwable error=null;try{work.run();}catch(Throwable e){error=e;}
             Throwable failure=error;new Handler(Looper.getMainLooper()).post(()->{
                 if(!valid(c))return;
-                if(failure!=null)message(c,failure);else after.run();
+                if(failure!=null){message(c,failure);return;}
+                try{after.run();}catch(Throwable t){message(c,t);}
             });
         },"XSpace-management").start();
     }
