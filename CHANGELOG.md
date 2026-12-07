@@ -2,6 +2,14 @@
 
 最新版本放在最前面。发布新版本时，在顶部增加版本段落，同时提高版本号和 versionCode；更新内容使用 Markdown 编写，小节标题使用三级标题。
 
+## 1.2.5
+versionCode: 10025
+
+### 修复：应用管理列表补 hook getInstalledPackagesAsUser
+
+- 日志确认 system_server 侧 getInstalledPackages hook 命中（patched=347），
+  但 AppManager 通过反射调用的是 getInstalledPackagesAsUser，补 hook 该方法名。
+
 ## 1.2.4
 versionCode: 10024
 

@@ -153,7 +153,10 @@ final class DisplayHooks {
                 if(patched>0)Hooks.log(TAG+": "+m.method.getName()+" installed patched="+patched);
             }
         };
-        Hooks.hookAllMethods(Reflect.declaringClass(packages,"getInstalledPackages"),"getInstalledPackages",installedLabels);
+        Class<?> installedOwner=Reflect.declaringClass(packages,"getInstalledPackages");
+        Hooks.hookAllMethods(installedOwner,"getInstalledPackages",installedLabels);
+        // AppManager enumerates via getInstalledPackagesAsUser (a distinct method name).
+        try{Hooks.hookAllMethods(installedOwner,"getInstalledPackagesAsUser",installedLabels);}catch(Throwable noAsUser){}
         Class<?> tasks=HookReflect.findClass("com.android.server.wm.ActivityTaskManagerService",loader);
         HookCallback taskLabels=new HookCallback(){
             @Override protected void afterHookedMethod(Param m)throws Throwable{
