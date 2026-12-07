@@ -127,9 +127,9 @@ final class DisplayHooks {
         HookCallback installedLabels=new HookCallback(){
             @Override protected void afterHookedMethod(Param m)throws Throwable{
                 if(m.hasThrowable()||m.getResult()==null||!uiCaller())return;
-                List<?> list;
-                try{list=(List<?>)m.getResult();}catch(Throwable notList){
-                    try{list=(List<?>)Reflect.call(m.getResult(),"getList");}catch(Throwable noSlice){return;}
+                @SuppressWarnings("rawtypes") List list;
+                try{list=(List)m.getResult();}catch(Throwable notList){
+                    try{list=(List)Reflect.call(m.getResult(),"getList");}catch(Throwable noSlice){return;}
                 }
                 int patched=0;
                 for(Object entry:list){
