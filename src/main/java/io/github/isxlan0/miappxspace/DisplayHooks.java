@@ -143,9 +143,11 @@ final class DisplayHooks {
                         // PackageInfo is never mutated for other callers.
                         PackageInfo copy=ManagementHooks.copy(pi);
                         if(copy==null)continue;
+                        CharSequence resolved=title(pi.packageName,id);
                         copy.applicationInfo=app(pi.applicationInfo,id);
                         list.set(list.indexOf(entry),copy);
                         patched++;
+                        if(patched<=4)Hooks.log(TAG+": installed pkg="+pi.packageName+" user="+id+" label="+resolved);
                     }catch(Throwable malformed){continue;}
                 }
                 if(patched>0)Hooks.log(TAG+": "+m.method.getName()+" installed patched="+patched);

@@ -48,7 +48,8 @@ final class ClientHook {
                 int id=info.uid/100000;
                 if(id==999||ProfileRpc.extra(id)){
                     CharSequence name=clientLabel(info.packageName,id);
-                    if(name!=null)m.setResult(name);
+                    if(name!=null){m.setResult(name);}
+                    else Hooks.log(ProfileHook.TAG+": loadLabel no custom pkg="+info.packageName+" user="+id);
                 }
             }
         });
