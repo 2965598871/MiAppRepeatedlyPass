@@ -2,6 +2,17 @@
 
 最新版本放在最前面。发布新版本时，在顶部增加版本段落，同时提高版本号和 versionCode；更新内容使用 Markdown 编写，小节标题使用三级标题。
 
+## 1.2.2
+versionCode: 10022
+
+### 修复：最近任务与设置应用列表名称未同步
+
+- 最近任务（recents）的 TaskDescription.setLabel 之前用的是数字后缀方案（京东5），
+  现改为优先读注册表自定义名（东哥放过我），无自定义名时才回退数字后缀。
+- 设置/应用管理列表走的 ApplicationInfo.loadLabel 与 PackageManager.getApplicationLabel
+  此前未在客户端进程 hook；现补上，通过 query-name RPC 查自定义名并做 1.5 秒缓存，
+  避免逐行 Binder 开销。详情页原本正确，本次让列表页与详情页一致。
+
 ## 1.2.1
 versionCode: 10021
 

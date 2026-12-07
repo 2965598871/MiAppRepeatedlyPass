@@ -133,8 +133,11 @@ final class DisplayHooks {
                     ActivityManager.TaskDescription old=(ActivityManager.TaskDescription)HookReflect.getObjectField(task,"taskDescription");
                     if(old==null)continue;
                     ActivityManager.TaskDescription copy=new ActivityManager.TaskDescription(old);
-                    HookReflect.callMethod(copy,"setLabel",CloneSlots.label(baseLabel(base.getComponent().getPackageName()),id));
+                    // Prefer the registry custom name (e.g. 东哥放过我), fall back to numeric suffix.
+                    CharSequence custom=title(base.getComponent().getPackageName(),id);
+                    HookReflect.callMethod(copy,"setLabel",custom);
                     HookReflect.setObjectField(task,"taskDescription",copy);
+                    Hooks.log(TAG+": recent task label user="+id+" -> "+custom);
                 }
             }
         };
