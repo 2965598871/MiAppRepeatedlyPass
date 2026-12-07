@@ -36,10 +36,8 @@ def release_metadata():
 def signing_key():
     explicit_key = os.environ.get('MIAPP_SIGNING_KEYSTORE')
     ci = any(os.environ.get(name, '').lower() == 'true' for name in ('CI', 'GITHUB_ACTIONS'))
-    # Without repository Secrets fall back to a generated local key so forks can
-    # still build an installable ZIP (the bridge.apk signature changes).
-    if ci and explicit_key and not os.environ.get('MIAPP_SIGNING_PASSWORD'):
-        raise RuntimeError('An explicit CI signing key requires MIAPP_SIGNING_PASSWORD')
+    if ci and (not explicit_key or not os.environ.get('MIAPP_SIGNING_PASSWORD')):
+        raise RuntimeError('CI requires MIAPP_SIGNING_KEYSTORE and MIAPP_SIGNING_PASSWORD; configure signing Secrets')
     if explicit_key:
         key = Path(explicit_key)
         if not key.is_file():
