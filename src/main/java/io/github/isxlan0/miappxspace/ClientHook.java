@@ -52,7 +52,8 @@ final class ClientHook {
                 }
             }
         });
-        Hooks.hookAllMethods(android.app.ApplicationPackageManager.class,"getApplicationLabel",new HookCallback(){
+        Class<?> apm=HookReflect.findClass("android.app.ApplicationPackageManager",p.classLoader);
+        Hooks.hookAllMethods(apm,"getApplicationLabel",new HookCallback(){
             @Override protected void beforeHookedMethod(Param m)throws Throwable{
                 if(m.args.length<1||!(m.args[0] instanceof android.content.pm.ApplicationInfo))return;
                 android.content.pm.ApplicationInfo info=(android.content.pm.ApplicationInfo)m.args[0];
