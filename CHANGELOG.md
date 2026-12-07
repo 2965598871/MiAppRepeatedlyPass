@@ -2,6 +2,21 @@
 
 最新版本放在最前面。发布新版本时，在顶部增加版本段落，同时提高版本号和 versionCode；更新内容使用 Markdown 编写，小节标题使用三级标题。
 
+## 1.2.6
+versionCode: 10026
+
+### 清理：移除验证无效的 hook 与诊断日志
+
+- 移除 system_server 侧 getInstalledPackages / getInstalledPackagesAsUser hook：
+  日志证实返回的 PackageInfo 已带正确自定义名（微信 997/998/999 全部命中），
+  但应用管理（com.miui.appmanager）客户端另走内部缓存，该 hook 无实际效果。
+- 移除客户端 ApplicationInfo.loadLabel / ApplicationManager.getApplicationLabel hook
+  及其名称缓存：同样未影响应用管理列表，逐行 RPC 查询纯属浪费。
+- 移除排查期的高频日志（installed pkg / loadLabel no custom / recent task label /
+  resolveActivity / queryIntentActivities），避免 verbose 日志刷屏。
+- 保留并只保留已验证生效的链路：桌面图标名（native）、最近任务、
+  应用详情页、系统设置应用列表。
+
 ## 1.2.5
 versionCode: 10025
 

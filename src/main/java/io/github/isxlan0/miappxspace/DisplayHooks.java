@@ -92,7 +92,6 @@ final class DisplayHooks {
                 if(isClone(id)){
                     ri.activityInfo=activity(ri.activityInfo,id);
                     ri.labelRes=0;ri.nonLocalizedLabel=ri.activityInfo.nonLocalizedLabel;
-                    Hooks.log(TAG+": resolveActivity user="+id);
                 }
             }
         });
@@ -115,48 +114,11 @@ final class DisplayHooks {
                         ri.labelRes=0;ri.nonLocalizedLabel=label;
                         ri.activityInfo.labelRes=0;ri.activityInfo.nonLocalizedLabel=label;
                         ri.activityInfo.applicationInfo.labelRes=0;ri.activityInfo.applicationInfo.nonLocalizedLabel=label;
-                        Hooks.log(TAG+": queryIntentActivities pkg="+ri.activityInfo.packageName+" user="+id+" label="+label);
                     }catch(Throwable malformed){continue;}
                 }
             }
         };
         Hooks.hookAllMethods(Reflect.declaringClass(packages,"queryIntentActivities"),"queryIntentActivities",resolveLabels);
-        // Settings / AppManager enumerate apps through getInstalledPackages(AsUser).
-        // Patch their PackageInfo.applicationInfo too, otherwise those lists show
-        // the stock activity label even though the detail page is correct.
-        HookCallback installedLabels=new HookCallback(){
-            @Override protected void afterHookedMethod(Param m)throws Throwable{
-                if(m.hasThrowable()||m.getResult()==null||!uiCaller())return;
-                @SuppressWarnings("rawtypes") List list;
-                try{list=(List)m.getResult();}catch(Throwable notList){
-                    try{list=(List)Reflect.call(m.getResult(),"getList");}catch(Throwable noSlice){return;}
-                }
-                int patched=0;
-                for(Object entry:list){
-                    try{
-                        if(!(entry instanceof PackageInfo))continue;
-                        PackageInfo pi=(PackageInfo)entry;
-                        if(pi.applicationInfo==null)continue;
-                        int id=pi.applicationInfo.uid/100000;
-                        if(!isClone(id))continue;
-                        // Replace the whole entry with a copy so the server's cached
-                        // PackageInfo is never mutated for other callers.
-                        PackageInfo copy=ManagementHooks.copy(pi);
-                        if(copy==null)continue;
-                        CharSequence resolved=title(pi.packageName,id);
-                        copy.applicationInfo=app(pi.applicationInfo,id);
-                        list.set(list.indexOf(entry),copy);
-                        patched++;
-                        if(patched<=4)Hooks.log(TAG+": installed pkg="+pi.packageName+" user="+id+" label="+resolved);
-                    }catch(Throwable malformed){continue;}
-                }
-                if(patched>0)Hooks.log(TAG+": "+m.method.getName()+" installed patched="+patched);
-            }
-        };
-        Class<?> installedOwner=Reflect.declaringClass(packages,"getInstalledPackages");
-        Hooks.hookAllMethods(installedOwner,"getInstalledPackages",installedLabels);
-        // AppManager enumerates via getInstalledPackagesAsUser (a distinct method name).
-        try{Hooks.hookAllMethods(installedOwner,"getInstalledPackagesAsUser",installedLabels);}catch(Throwable noAsUser){}
         Class<?> tasks=HookReflect.findClass("com.android.server.wm.ActivityTaskManagerService",loader);
         HookCallback taskLabels=new HookCallback(){
             @Override protected void afterHookedMethod(Param m)throws Throwable{
@@ -173,7 +135,6 @@ final class DisplayHooks {
                     CharSequence custom=title(base.getComponent().getPackageName(),id);
                     HookReflect.callMethod(copy,"setLabel",custom);
                     HookReflect.setObjectField(task,"taskDescription",copy);
-                    Hooks.log(TAG+": recent task label user="+id+" -> "+custom);
                 }
             }
         };

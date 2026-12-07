@@ -37,51 +37,6 @@ final class ClientHook {
                 if(id==999||ProfileRpc.extra(id))m.setResult(m.args[0]);
             }
         });
-        // Settings / app-management lists call loadLabel or getApplicationLabel on
-        // a clone ApplicationInfo. Replace with the registry custom name so these
-        // screens match the launcher and detail page. Results are cached briefly
-        // to avoid a Binder round trip per row.
-        Hooks.hookAllMethods(android.content.pm.ApplicationInfo.class,"loadLabel",new HookCallback(){
-            @Override protected void beforeHookedMethod(Param m)throws Throwable{
-                android.content.pm.ApplicationInfo info=(android.content.pm.ApplicationInfo)m.thisObject;
-                if(info==null)return;
-                int id=info.uid/100000;
-                if(id==999||ProfileRpc.extra(id)){
-                    CharSequence name=clientLabel(info.packageName,id);
-                    if(name!=null){m.setResult(name);}
-                    else Hooks.log(ProfileHook.TAG+": loadLabel no custom pkg="+info.packageName+" user="+id);
-                }
-            }
-        });
-        Class<?> apm=HookReflect.findClass("android.app.ApplicationPackageManager",p.classLoader);
-        Hooks.hookAllMethods(apm,"getApplicationLabel",new HookCallback(){
-            @Override protected void beforeHookedMethod(Param m)throws Throwable{
-                if(m.args.length<1||!(m.args[0] instanceof android.content.pm.ApplicationInfo))return;
-                android.content.pm.ApplicationInfo info=(android.content.pm.ApplicationInfo)m.args[0];
-                int id=info.uid/100000;
-                if(id==999||ProfileRpc.extra(id)){
-                    CharSequence name=clientLabel(info.packageName,id);
-                    if(name!=null)m.setResult(name);
-                }
-            }
-        });
         Hooks.log(ProfileHook.TAG+": client hooks ready "+p.packageName+"/"+p.processName);
-    }
-    /** Cached custom-name lookup through the XSpace system RPC. */
-    private static final java.util.Map<String,String> labelCache=new java.util.concurrent.ConcurrentHashMap<>();
-    private static long labelStamp;
-    private static CharSequence clientLabel(String pkg,int id){
-        if(pkg==null)return null;
-        String key=id+"/"+pkg;
-        long now=android.os.SystemClock.elapsedRealtime();
-        if(now-labelStamp>1500){labelCache.clear();labelStamp=now;}
-        String cached=labelCache.get(key);
-        if(cached!=null)return cached;
-        try{
-            android.os.Bundle r=ProfileRpc.call("query-name",pkg,id);
-            String name=r.getString("name");
-            if(name!=null&&!name.isEmpty()){labelCache.put(key,name);return name;}
-        }catch(Throwable ignored){}
-        return null;
     }
 }
