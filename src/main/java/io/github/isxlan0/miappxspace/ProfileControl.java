@@ -115,15 +115,21 @@ public final class ProfileControl {
         try{
             if(android.os.Process.myUid()!=0)throw new SecurityException("Root required");
             if(a.length==2&&a[0].equals("health")){ModuleHealth.update(new File(a[1]));System.exit(0);return;}
-            if(a.length==0||a[0].equals("help")){System.out.println("MiApp XSpace "+BuildConfig.VERSION_NAME+"\nstatus | list | create-space ID | create PACKAGE ID | start PACKAGE ID | remove PACKAGE ID | remove-space ID | recover ID | rename PACKAGE USER [NAME] | boot-spaces | reset-plan | remove-all | launcher-plan | repair-launcher\n顺序为 999（应用2，系统分身）、998（应用3）、997（应用4）、996（应用5）、995（应用6）、994（应用7）；每个应用最多六个分身。删除会清除对应数据。rename 设置自定义分身名称，NAME 留空恢复默认。");return;}
+            if(a.length==0||a[0].equals("help")){System.out.println("MiApp XSpace "+BuildConfig.VERSION_NAME+"\nstatus | list | create-space ID | create PACKAGE ID | start PACKAGE ID | remove PACKAGE ID | remove-space ID | recover ID | rename PACKAGE USER [NAME] | boot-spaces | reset-plan | remove-all | launcher-plan | repair-launcher | set-title PACKAGE USER TITLE\n顺序为 999（应用2，系统分身）、998（应用3）、997（应用4）、996（应用5）、995（应用6）、994（应用7）；每个应用最多六个分身。删除会清除对应数据。rename 设置自定义分身名称，NAME 留空恢复默认。");return;}
             if(a[0].equals("status")){System.out.println("System hook active: "+Control.ready());try{ready();System.out.println("Mode: native-clone-profiles");}catch(Exception e){System.out.println(e.getMessage());}System.out.println(Control.run(CMD,"user","list","-v","--all"));return;}
+            if(a[0].equals("set-title")&&a.length>=4){pkg(a[1]);int target=id(a[2]);String title=CustomNames.sanitize(a[3]);if(title==null)throw new IllegalArgumentException("Invalid title");LauncherTitlesRepair.apply(a[1],target,title);return;}
             if(a[0].equals("list")){Properties p=CloneRegistry.read();for(String k:new TreeSet<>(p.stringPropertyNames()))System.out.println(k+"="+p.getProperty(k));return;}
             if(a[0].equals("refresh-titles")){LauncherTitles.refresh();return;}
             if(a[0].equals("rename")&&a.length>=3){pkg(a[1]);int target=id(a[2]);
                 Properties p=CloneRegistry.read();String key="name."+target+"."+a[1];
                 String safe=CustomNames.sanitize(a.length>3?a[3]:"");
                 if(safe==null)p.remove(key);else p.setProperty(key,safe);
-                CloneRegistry.write(p);syncNames();return;}
+                CloneRegistry.write(p);syncNames();
+                // Persist the name into the launcher's favorites.title: HyperOS
+                // caches icon titles in its database and never re-reads labels
+                // for icons created outside the stock clone flow.
+                if(safe!=null)try{LauncherTitlesRepair.apply(a[1],target,safe);}catch(Exception e){System.err.println("title repair failed: "+e.getMessage());}
+                return;}
             if(a[0].equals("sync-names")){syncNames();return;}
             Registry.DIR.mkdirs();
             try(FileOutputStream f=new FileOutputStream(new File(Registry.DIR,"profile-control.lock"),true);FileLock l=f.getChannel().lock()){

@@ -2,6 +2,69 @@
 
 最新版本放在最前面。发布新版本时，在顶部增加版本段落，同时提高版本号和 versionCode；更新内容使用 Markdown 编写，小节标题使用三级标题。
 
+## 1.2.0
+versionCode: 10020
+
+### 修复：995/996 图标名称不生效（真正根因）
+
+- 桌面 `_resolveActivityLabel` 会先试 owner 资源、失败才走 `LauncherApps(user)`；
+  用于强制分身走第二条路径的 `prefer_clone_labels` 只覆盖 997..999。
+- 994/995/996 因 `user-997` 无符号下溢被判为"非分身"，回落 owner APK 资源，
+  屏幕始终显示原应用名，与 title/label、profileBadge 均无关。
+- 判定范围由 `997..999` 扩展为 `994..999`，六个槽位统一走 LauncherApps(user)。
+
+## 1.1.9
+versionCode: 10019
+
+### 诊断
+
+- MiAppDisplay 日志改为 Hooks.log（落 LSPosed verbose 文件），避免 logcat main
+  环形缓冲区被开机日志冲掉。
+
+## 1.1.8
+versionCode: 10018
+
+### 修复：补齐 LauncherApps resolve 路径
+
+- 桌面原生解析层实际调用 LauncherAppsService.getActivityList（此前只 hook 了
+  getLauncherActivities，未命中），现一并 hook getActivityList / getShortcutConfigActivities /
+  resolveActivity，并输出 MiAppDisplay 命中日志。
+
+## 1.1.7
+versionCode: 10017
+
+### 诊断与修复
+
+- system_server 侧 getLauncherActivities / queryIntentActivities hook 增加命中日志（MiAppDisplay），
+  定位桌面原生解析层的真实 label 来源。
+
+## 1.1.6
+versionCode: 10016
+
+### 修复：扩展槽位（应用5/6）桌面图标名不生效
+
+- system_server 侧新增 `queryIntentActivities` hook：桌面原生解析层（Rust）通过该 binder
+  方法拿应用名并持久化回数据库，此前未 hook，导致 995/996 图标名被写回“京东/微信”。
+- 系统侧 label 一律优先读注册表自定义名（name.<id>.<pkg>），数字后缀仅作兜底。
+- 清空 labelRes，确保 nonLocalizedLabel 生效。
+
+## 1.1.5
+versionCode: 10015
+
+### 修复与改进
+
+- **修复扩展槽位（应用5/6，即 996/995）改名不生效**：桌面图标标题 hook 里的 `tag==1` 过滤只匹配系统原生分身流程创建的图标，模块为扩展槽位新建的图标携带不同的 item 类型，被整段跳过，导致微信、京东等所有应用在 996/995 槽位的自定义名无法上屏（应用2/3/4 不受影响）。现在仅按槽位范围 994–999 匹配，依靠 package+user 精确键防止误伤。
+- **改名实时写入桌面数据库**：`rename` 命令现在同步把自定义名写入桌面 `favorites.title`（仅 997–999 老槽位历史上有此数据），新建槽位改名后同样持久化，重启桌面不再回退为原始名。
+- 新增 `set-title PACKAGE USER TITLE` 命令，可单独修复指定分身图标的桌面标题。
+- 新增文件级标题诊断日志（`/data/user_de/0/com.miui.home/files/miapp-titles.log`），logcat 缓冲区滚动不再丢失 hook 证据。
+
+## 1.1.4
+versionCode: 10014
+
+### 修复与改进
+
+- **修复扩展槽位 996/995/994 分身名与角标不生效**：原生标题替换此前受 `Security_is_xspace_user_id()` 门槛限制，而 MIUI 系统仅认可自带槽位 997/998/999，对模块扩展的 996/995/994 返回 false，导致这些槽位的图标标题被整段跳过——京东5/京东6 只显示原始「京东」，无编号也无自定义名。标题替换改为信任模块自身槽位范围 994–999，不再依赖系统 XSpace 判定。
+
 ## 1.1.3
 versionCode: 10013
 

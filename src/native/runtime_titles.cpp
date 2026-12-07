@@ -1,6 +1,8 @@
 #include <android/log.h>
 #include <cstdint>
 #include <cstring>
+#include <cerrno>
+#include <cstdarg>
 #include <cstdlib>
 #include <cstdio>
 #include <mutex>
@@ -10,6 +12,19 @@
 #include <sys/mman.h>
 #include <unistd.h>
 #include "native_layout.h"
+
+// File-based title diagnostics. The main logcat buffer rotates within seconds
+// during launcher restarts, losing hook evidence; append to the launcher's own
+// files directory instead. Truncated once per process start, capped at 512 rows.
+static void miapp_title_log(const char* fmt,...){
+    static unsigned rows=0;static bool fresh=false;
+    if(__atomic_fetch_add(&rows,1,__ATOMIC_RELAXED)>=512)return;
+    char msg[512];va_list ap;va_start(ap,fmt);vsnprintf(msg,sizeof(msg),fmt,ap);va_end(ap);
+    if(FILE* f=fopen("/data/user_de/0/com.miui.home/files/miapp-titles.log",fresh?"a":"w")){
+        fprintf(f,"%s\n",msg);fclose(f);fresh=true;
+    }
+    __android_log_print(ANDROID_LOG_INFO,"MiAppRuntimeTitles","%s",msg);
+}
 
 extern "C" bool Security_is_xspace_user_id(int32_t);
 using GetText=void(*)(uint64_t*,const char*,size_t,int32_t);
@@ -58,17 +73,24 @@ static std::string custom_label(const std::string& package,int32_t user){
     if(!stat(path,&state)&&state.st_ino!=customInode){
         FILE* file=std::fopen(path,"r");
         if(file){
-            std::unordered_map<std::string,std::string> next;char line[8192];
+            std::unordered_map<std::string,std::string> next;char line[8192];int lines=0;
             while(std::fgets(line,sizeof(line),file)){
                 char* first=std::strchr(line,'\t');if(!first)continue;*first++=0;
                 char* second=std::strchr(first,'\t');if(!second)continue;*second++=0;
                 size_t n=std::strlen(second);while(n&&(second[n-1]=='\n'||second[n-1]=='\r'))second[--n]=0;
-                if(n&&n<4096)next.emplace(std::string(line)+"\t"+first,std::string(second,n));
+                if(n&&n<4096){next.emplace(std::string(line)+"\t"+first,std::string(second,n));lines++;}
             }
             std::fclose(file);customs.swap(next);customInode=state.st_ino;
+            __android_log_print(ANDROID_LOG_INFO,"MiAppCustomLabel","Loaded %d custom names (ino=%llu) path=%s",lines,(unsigned long long)state.st_ino,path);
+        }else{
+            __android_log_print(ANDROID_LOG_WARN,"MiAppCustomLabel","fopen FAILED errno=%d path=%s",errno,path);
         }
+    }else if(stat(path,&state)){
+        static unsigned s=0;if(__atomic_fetch_add(&s,1,__ATOMIC_RELAXED)<8)__android_log_print(ANDROID_LOG_WARN,"MiAppCustomLabel","stat FAILED errno=%d path=%s",errno,path);
     }
-    auto found=customs.find(package+"\t"+std::to_string(user));return found==customs.end()?std::string():found->second;
+    auto found=customs.find(package+"\t"+std::to_string(user));
+    static unsigned h=0;if(h++<40)__android_log_print(ANDROID_LOG_INFO,"MiAppCustomLabel","lookup pkg=%s user=%d %s",package.c_str(),user,found==customs.end()?"MISS":"HIT");
+    return found==customs.end()?std::string():found->second;
 }
 
 static bool valid_string(const uint64_t* s,size_t bound){
@@ -95,13 +117,19 @@ static void set_owned(uint8_t* slot,const std::string& text){
 static void numbered_item(void* item,void* serializer){
     auto bytes=static_cast<uint8_t*>(item);uint32_t tag;int32_t user;
     std::memcpy(&tag,bytes+0x200,4);std::memcpy(&user,bytes+0x204,4);
-    if(tag==1&&user>=994&&user<=999&&Security_is_xspace_user_id(user)){
+    // Slots 994-999 are created by this module. The tag==1 filter only matched
+    // icons created by the stock MIUI clone flow; icons added for our extended
+    // slots (996/995/994) carry a different tag and were skipped entirely, so
+    // their titles never received custom names. Match the slot range only and
+    // rely on custom_label's exact package+user key to avoid false positives.
+    if(user>=994&&user<=999){
         uint64_t pkg[3];std::memcpy(pkg,bytes+0x60,24);
         if(valid_string(pkg,4096)){
             std::string package(reinterpret_cast<const char*>(pkg[1]),pkg[2]);
             auto custom=custom_label(package,user);
+            bool patched=false;
             if(!custom.empty()){
-                set_owned(bytes+0x30,custom);set_owned(bytes+0x48,custom);
+                set_owned(bytes+0x30,custom);set_owned(bytes+0x48,custom);patched=true;
             }else{
                 auto name=owner_label(package);
                 if(!name.empty()){
@@ -110,6 +138,8 @@ static void numbered_item(void* item,void* serializer){
                     replace_owned(bytes+0x30,owner,suffix);replace_owned(bytes+0x48,owner,suffix);
                 }
             }
+            miapp_title_log("item tag=%u user=%d pkg=%s custom=%s patched=%d",
+                            tag,user,package.c_str(),custom.c_str(),patched?1:0);
         }
     }
     // SseEncode consumes all owned strings. Each replacement has its own native
@@ -122,7 +152,8 @@ static void numbered_activity(uint64_t* out,const char* package,size_t length,in
     if(!info)return;
     void* handle=getUser(info);if(!handle)return;
     int32_t user=getId(handle);
-    if(user<994||user>999||!Security_is_xspace_user_id(user))return;
+    if(user<994||user>999)return;
+    miapp_title_log("activity user=%d pkg=%.*s",user,static_cast<int>(length),package);
     // Custom clone names replace the label entirely, without the numeric suffix.
     auto custom=custom_label(std::string(package,length),user);
     if(!custom.empty()){
