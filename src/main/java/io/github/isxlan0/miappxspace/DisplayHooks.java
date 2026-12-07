@@ -121,6 +121,37 @@ final class DisplayHooks {
             }
         };
         Hooks.hookAllMethods(Reflect.declaringClass(packages,"queryIntentActivities"),"queryIntentActivities",resolveLabels);
+        // Settings / AppManager enumerate apps through getInstalledPackages(AsUser).
+        // Patch their PackageInfo.applicationInfo too, otherwise those lists show
+        // the stock activity label even though the detail page is correct.
+        HookCallback installedLabels=new HookCallback(){
+            @Override protected void afterHookedMethod(Param m)throws Throwable{
+                if(m.hasThrowable()||m.getResult()==null||!uiCaller())return;
+                List<?> list;
+                try{list=(List<?>)m.getResult();}catch(Throwable notList){
+                    try{list=(List<?>)Reflect.call(m.getResult(),"getList");}catch(Throwable noSlice){return;}
+                }
+                int patched=0;
+                for(Object entry:list){
+                    try{
+                        if(!(entry instanceof PackageInfo))continue;
+                        PackageInfo pi=(PackageInfo)entry;
+                        if(pi.applicationInfo==null)continue;
+                        int id=pi.applicationInfo.uid/100000;
+                        if(!isClone(id))continue;
+                        // Replace the whole entry with a copy so the server's cached
+                        // PackageInfo is never mutated for other callers.
+                        PackageInfo copy=ManagementHooks.copy(pi);
+                        if(copy==null)continue;
+                        copy.applicationInfo=app(pi.applicationInfo,id);
+                        list.set(list.indexOf(entry),copy);
+                        patched++;
+                    }catch(Throwable malformed){continue;}
+                }
+                if(patched>0)Hooks.log(TAG+": "+m.method.getName()+" installed patched="+patched);
+            }
+        };
+        Hooks.hookAllMethods(Reflect.declaringClass(packages,"getInstalledPackages"),"getInstalledPackages",installedLabels);
         Class<?> tasks=HookReflect.findClass("com.android.server.wm.ActivityTaskManagerService",loader);
         HookCallback taskLabels=new HookCallback(){
             @Override protected void afterHookedMethod(Param m)throws Throwable{

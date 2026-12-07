@@ -2,6 +2,20 @@
 
 最新版本放在最前面。发布新版本时，在顶部增加版本段落，同时提高版本号和 versionCode；更新内容使用 Markdown 编写，小节标题使用三级标题。
 
+## 1.2.3
+versionCode: 10023
+
+### 修复：应用管理（AppManager）列表名仍是活动名
+
+- 反编译 com.miui.securitycenter 的 AppManagerMainActivity / ManageFragment 确认：
+  应用管理列表用 getInstalledPackagesAsUser(64, user) 枚举包，再对
+  PackageInfo.applicationInfo.loadLabel() 取名；此前只 hook 了
+  getApplicationInfo/getActivityInfo/getPackageInfo，未覆盖 getInstalledPackages，
+  导致列表拿到原始 label（活动名）。
+- system_server 侧补 getInstalledPackages hook：把返回列表中分身 PackageInfo
+  复制后替换 applicationInfo 为自定义名，避免污染服务端缓存。
+- 与 1.2.2 的客户端 loadLabel/getApplicationLabel hook 形成双保险。
+
 ## 1.2.2
 versionCode: 10022
 
